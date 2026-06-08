@@ -476,6 +476,51 @@ textarea:focus {
   line-height: 1.5;
 }
 
+.major-item.selected {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.major-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.major-action {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.major-action.selected {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.major-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.major-warning {
+  margin-top: 6px;
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .volunteer-list {
   display: flex;
   flex-direction: column;
@@ -513,6 +558,13 @@ textarea:focus {
   color: #9ca3af;
   cursor: pointer;
   font-size: 18px;
+}
+
+.volunteer-item small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 700;
 }
 
 .gradient-tip {

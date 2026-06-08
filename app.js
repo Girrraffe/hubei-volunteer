@@ -11,6 +11,8 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const STUDENT_STORAGE_KEY = "hubeiVolunteerStudents";
+const MAX_VOLUNTEERS = 45;
+const MAX_MAJOR_CHOICES = 6;
 
 const DEFAULT_STUDENTS = [
   { name: "张同学", score: 623 },
@@ -27,12 +29,18 @@ const EXPORT_COLUMNS = [
   ["major_group_name", "专业组名称"],
   ["subject_requirement", "选科要求"],
   ["admission_tags", "招生标签"],
-  ["major_names", "专业名称"],
   ["min_score", "去年最低分"],
   ["min_rank", "去年最低位次"],
   ["rank_gap", "位次差"],
   ["plan_count", "计划数"],
   ["major_count", "专业数"],
+  ["selected_major_count", "已选专业数"],
+  ["selected_major_1", "专业序1"],
+  ["selected_major_2", "专业序2"],
+  ["selected_major_3", "专业序3"],
+  ["selected_major_4", "专业序4"],
+  ["selected_major_5", "专业序5"],
+  ["selected_major_6", "专业序6"],
   ["risk_warning", "风险提示"],
 ];
 
@@ -44,6 +52,45 @@ function formatRankGap(value) {
   const n = Number(value);
   if (Number.isNaN(n)) return "-";
   return n >= 0 ? `+${n}位` : `${n}位`;
+}
+
+function majorKey(major, index) {
+  return [major.source_major_seq, major.major_seq, major.major_name, index].map((part) => String(part ?? "")).join("|");
+}
+
+function getVolunteerByKey(key) {
+  return state.volunteers.find((item) => item.key === key);
+}
+
+function formatMajorChoice(major) {
+  const seq = major.source_major_seq || major.major_seq || "-";
+  return `${seq}. ${major.major_name || ""}`.trim();
+}
+
+function getMajorRiskWarning(major) {
+  const name = String(major?.major_name || "");
+  if (!name) return "";
+  const hasMixedName =
+    /类[（(]/.test(name) ||
+    /试验班|实验班|大类/.test(name) ||
+    /[|｜]/.test(name) ||
+    /[（(][^）)]*[、，,][^）)]*[）)]/.test(name);
+  if (!hasMixedName) return "";
+  const seq = major.source_major_seq || major.major_seq;
+  const prefix = seq ? `专业序${seq}` : "该专业序";
+  return `${prefix}：同一专业序内可能包含多个方向，热门/优势专业与冷门/弱势专业可能被打包，录取后分流或专业分配存在不确定性。`;
+}
+
+function getGroupRiskWarning(card) {
+  if (!(card.major_items || []).some(getMajorRiskWarning)) return "";
+  return "⚠️ 专业序混合风险 | 本专业组中部分专业序存在多方向打包，具体请在右侧“可报专业序”逐条查看。";
+}
+
+function formatSelectedMajorWarnings(majors) {
+  return (majors || [])
+    .map(getMajorRiskWarning)
+    .filter(Boolean)
+    .join("；");
 }
 
 function escapeHtml(text) {
@@ -313,7 +360,8 @@ function renderCards() {
   $("cardList").innerHTML = visible
     .map((item, index) => {
       const cls = levelClass(item.risk_level);
-      const warning = item.risk_warning ? `<div class="warning">${escapeHtml(item.risk_warning)}</div>` : "";
+      const riskWarning = getGroupRiskWarning(item);
+      const warning = riskWarning ? `<div class="warning">${escapeHtml(riskWarning)}</div>` : "";
       const tags = [item.subject_requirement, item.admission_tags].filter(Boolean).map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("");
       return `
         <article class="school-card" data-index="${index}">
@@ -345,22 +393,45 @@ function renderCards() {
 function showDetail(item) {
   state.selectedCard = item;
   const chart = renderTrend(item.history || []);
+  const volunteer = getVolunteerByKey(item.key);
+  const selectedMajors = volunteer?.selected_majors || [];
+  const selectedKeys = new Set(selectedMajors.map((major) => major.choice_key));
+  const canPickMajors = Boolean(volunteer);
   const majors = (item.major_items || [])
     .slice(0, 80)
-    .map((m) => `
-      <div class="major-item">
-        <strong>${escapeHtml(m.source_major_seq || "-")}</strong>
-        ${escapeHtml(m.major_name)}
+    .map((m, index) => {
+      const key = majorKey(m, index);
+      const selected = selectedKeys.has(key);
+      const disabled = !selected && selectedMajors.length >= MAX_MAJOR_CHOICES;
+      const action = selected ? "remove-major" : "add-major";
+      const label = selected ? "移除" : "加入";
+      const button = canPickMajors
+        ? `<button class="major-action ${selected ? "selected" : ""}" data-action="${action}" data-major-index="${index}" ${disabled ? "disabled" : ""}>${label}</button>`
+        : "";
+      const majorRiskWarning = getMajorRiskWarning(m);
+      const majorWarning = majorRiskWarning ? `<div class="major-warning">${escapeHtml(majorRiskWarning)}</div>` : "";
+      return `
+      <div class="major-item ${selected ? "selected" : ""}">
+        <div class="major-item-head">
+          <strong>${escapeHtml(m.source_major_seq || m.major_seq || "-")}</strong>
+          ${button}
+        </div>
+        <div>${escapeHtml(m.major_name)}</div>
         <div>计划 ${escapeHtml(m.plan_count ?? "暂无")} · 学科 ${escapeHtml(m.discipline_eval_4th || "暂无")}</div>
+        ${majorWarning}
       </div>
-    `)
+    `;
+    })
     .join("");
 
   $("detailBox").innerHTML = `
     <div class="detail-title">${escapeHtml(item.school_name)}</div>
     <div class="detail-subtitle">${escapeHtml(item.major_group_code)} · ${escapeHtml(item.subject_requirement)} · ${escapeHtml(item.admission_tags || "普通")}</div>
     <div class="trend">${chart}</div>
-    <div class="panel-title">可报专业序</div>
+    <div class="panel-title row-title">
+      <span>可报专业序</span>
+      <small>${canPickMajors ? `${selectedMajors.length} / ${MAX_MAJOR_CHOICES}` : "先加入志愿表"}</small>
+    </div>
     <div class="major-list">${majors || '<div class="empty">暂无专业明细</div>'}</div>
   `;
 }
@@ -396,17 +467,39 @@ function renderTrend(history) {
 
 function addVolunteer(item) {
   if (state.volunteers.some((v) => v.key === item.key)) return;
-  if (state.volunteers.length >= 96) return;
-  state.volunteers.push(item);
+  if (state.volunteers.length >= MAX_VOLUNTEERS) return;
+  state.volunteers.push({ ...item, selected_majors: [] });
   renderVolunteers();
+  showDetail(getVolunteerByKey(item.key));
+}
+
+function toggleMajorChoice(card, majorIndex, shouldAdd) {
+  const volunteer = getVolunteerByKey(card.key);
+  if (!volunteer) return;
+  const major = card.major_items?.[majorIndex];
+  if (!major) return;
+  const choice_key = majorKey(major, majorIndex);
+  const selected = volunteer.selected_majors || [];
+  if (shouldAdd) {
+    if (selected.length >= MAX_MAJOR_CHOICES || selected.some((item) => item.choice_key === choice_key)) return;
+    selected.push({ ...major, choice_key });
+  } else {
+    volunteer.selected_majors = selected.filter((item) => item.choice_key !== choice_key);
+  }
+  if (shouldAdd) volunteer.selected_majors = selected;
+  renderVolunteers();
+  showDetail(volunteer);
 }
 
 function renderVolunteers() {
-  $("volunteerCount").textContent = `${state.volunteers.length} / 96`;
+  $("volunteerCount").textContent = `${state.volunteers.length} / ${MAX_VOLUNTEERS}`;
   $("volunteerList").innerHTML = state.volunteers.map((item, index) => `
       <div class="volunteer-item ${levelClass(item.risk_level)}" draggable="true" data-index="${index}">
         <strong>${index + 1}</strong>
-        <div>${escapeHtml(item.school_name)} ${escapeHtml(item.major_group_code)} <span class="tag level-tag ${levelClass(item.risk_level)}">${escapeHtml(item.risk_level)}</span></div>
+        <div>
+          <div>${escapeHtml(item.school_name)} ${escapeHtml(item.major_group_code)} <span class="tag level-tag ${levelClass(item.risk_level)}">${escapeHtml(item.risk_level)}</span></div>
+          <small>专业序 ${escapeHtml((item.selected_majors || []).length)} / ${MAX_MAJOR_CHOICES}</small>
+        </div>
         <button data-remove="${index}" title="移除">×</button>
       </div>
     `).join("");
@@ -425,7 +518,18 @@ function updateGradientTip() {
 
 function buildExportRows() {
   return state.volunteers.map((item, index) => {
-    const row = { ...item, order: index + 1 };
+    const selectedMajors = item.selected_majors || [];
+    const majorColumns = {};
+    for (let i = 0; i < MAX_MAJOR_CHOICES; i += 1) {
+      majorColumns[`selected_major_${i + 1}`] = selectedMajors[i] ? formatMajorChoice(selectedMajors[i]) : "";
+    }
+    const row = {
+      ...item,
+      ...majorColumns,
+      order: index + 1,
+      selected_major_count: selectedMajors.length,
+      risk_warning: formatSelectedMajorWarnings(selectedMajors),
+    };
     return Object.fromEntries(EXPORT_COLUMNS.map(([key, label]) => [label, row[key] ?? ""]));
   });
 }
@@ -510,11 +614,26 @@ function bindEvents() {
     }
     showDetail(item);
   });
+  $("detailBox").addEventListener("click", (event) => {
+    const button = event.target.closest(".major-action");
+    if (!button || !state.selectedCard) return;
+    const majorIndex = Number(button.dataset.majorIndex);
+    toggleMajorChoice(state.selectedCard, majorIndex, button.dataset.action === "add-major");
+  });
   $("volunteerList").addEventListener("click", (event) => {
     const remove = event.target.dataset.remove;
-    if (remove === undefined) return;
-    state.volunteers.splice(Number(remove), 1);
-    renderVolunteers();
+    if (remove !== undefined) {
+      const [removed] = state.volunteers.splice(Number(remove), 1);
+      renderVolunteers();
+      if (state.selectedCard?.key === removed.key) {
+        $("detailBox").innerHTML = `<div class="empty">点击中间卡片查看详情</div>`;
+        state.selectedCard = null;
+      }
+      return;
+    }
+    const item = event.target.closest(".volunteer-item");
+    if (!item) return;
+    showDetail(state.volunteers[Number(item.dataset.index)]);
   });
   let dragIndex = null;
   $("volunteerList").addEventListener("dragstart", (event) => {
