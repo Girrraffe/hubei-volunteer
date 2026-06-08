@@ -40,8 +40,9 @@ textarea {
   display: grid;
   grid-template-columns: 290px minmax(420px, 1fr) 320px;
   gap: 16px;
-  min-height: 100vh;
+  height: 100vh;
   padding: 16px;
+  overflow: hidden;
 }
 
 .sidebar,
@@ -49,6 +50,11 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
 }
 
 .panel,
@@ -123,6 +129,28 @@ textarea:focus {
   color: var(--muted);
 }
 
+.student-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: -2px 0 12px;
+}
+
+.student-actions button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  padding: 8px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.student-actions button:hover {
+  border-color: #93c5fd;
+  color: var(--blue);
+}
+
 .rank-box strong {
   color: var(--blue);
   font-size: 24px;
@@ -133,6 +161,13 @@ textarea:focus {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.filter-help {
+  margin: -4px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .chip {
@@ -149,6 +184,49 @@ textarea:focus {
   background: var(--blue-soft);
   color: #1d4ed8;
   font-weight: 800;
+}
+
+#clearTagButton {
+  margin-bottom: 10px;
+}
+
+.tag-filter {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 7px;
+}
+
+.tag-filter span {
+  font-weight: 800;
+}
+
+.tag-filter button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f9fafb;
+  color: #4b5563;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tag-filter button.include-active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: #1d4ed8;
+}
+
+.tag-filter button.exclude-active {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .parsed {
@@ -195,6 +273,7 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  height: calc(100vh - 32px);
 }
 
 .toolbar {
@@ -449,15 +528,21 @@ textarea:focus {
 @media (max-width: 1080px) {
   .app-shell {
     grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
   }
 
   .sidebar,
   .rightbar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
 
   .main {
     min-height: 620px;
+    height: 70vh;
   }
 }

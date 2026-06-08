@@ -1,6 +1,8 @@
 const state = {
   activeLevel: "冲",
-  activeTag: "全部",
+  includeTags: new Set(),
+  excludeTags: new Set(),
+  students: [],
   raw: null,
   data: null,
   selectedCard: null,
@@ -8,6 +10,31 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+const STUDENT_STORAGE_KEY = "hubeiVolunteerStudents";
+
+const DEFAULT_STUDENTS = [
+  { name: "张同学", score: 623 },
+  { name: "李同学", score: 610 },
+  { name: "王同学", score: 590 },
+];
+
+const EXPORT_COLUMNS = [
+  ["order", "序号"],
+  ["risk_level", "冲稳保"],
+  ["school_code", "院校代码"],
+  ["school_name", "院校名称"],
+  ["major_group_code", "专业组代码"],
+  ["major_group_name", "专业组名称"],
+  ["subject_requirement", "选科要求"],
+  ["admission_tags", "招生标签"],
+  ["major_names", "专业名称"],
+  ["min_score", "去年最低分"],
+  ["min_rank", "去年最低位次"],
+  ["rank_gap", "位次差"],
+  ["plan_count", "计划数"],
+  ["major_count", "专业数"],
+  ["risk_warning", "风险提示"],
+];
 
 function levelClass(level) {
   return level === "冲" ? "rush" : level === "稳" ? "stable" : "safe";
@@ -25,6 +52,61 @@ function escapeHtml(text) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function loadStudents() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STUDENT_STORAGE_KEY) || "[]");
+    state.students = Array.isArray(saved) && saved.length ? saved : [...DEFAULT_STUDENTS];
+  } catch {
+    state.students = [...DEFAULT_STUDENTS];
+  }
+  renderStudentList();
+}
+
+function saveStudents() {
+  localStorage.setItem(STUDENT_STORAGE_KEY, JSON.stringify(state.students));
+  renderStudentList();
+}
+
+function renderStudentList() {
+  $("studentList").innerHTML = state.students
+    .map((student) => `<option value="${escapeHtml(student.name)}">${escapeHtml(student.score ?? "")}</option>`)
+    .join("");
+}
+
+function selectStudentByName(name) {
+  const student = state.students.find((item) => item.name === name.trim());
+  if (student?.score) $("scoreInput").value = student.score;
+}
+
+function saveCurrentStudent() {
+  const name = $("studentNameInput").value.trim();
+  const score = Number($("scoreInput").value);
+  if (!name || !score) return;
+  const existing = state.students.find((item) => item.name === name);
+  if (existing) existing.score = score;
+  else state.students.push({ name, score });
+  saveStudents();
+}
+
+function deleteCurrentStudent() {
+  const name = $("studentNameInput").value.trim();
+  state.students = state.students.filter((item) => item.name !== name);
+  saveStudents();
+  const next = state.students[0] || DEFAULT_STUDENTS[0];
+  $("studentNameInput").value = next.name;
+  $("scoreInput").value = next.score;
+  loadRecommendations();
+}
+
+function updateTagControls() {
+  document.querySelectorAll(".tag-filter").forEach((row) => {
+    const tag = row.dataset.tag;
+    row.querySelector('[data-mode="include"]').classList.toggle("include-active", state.includeTags.has(tag));
+    row.querySelector('[data-mode="exclude"]').classList.toggle("exclude-active", state.excludeTags.has(tag));
+  });
+  $("clearTagButton").classList.toggle("active", state.includeTags.size === 0 && state.excludeTags.size === 0);
 }
 
 async function loadStaticData() {
@@ -103,9 +185,8 @@ function currentFilters(parsed) {
   const major = $("majorInput").value.trim();
   if (major) filters.include_keywords.push(major);
 
-  if (state.activeTag && state.activeTag !== "全部") {
-    filters.include_keywords.push(state.activeTag);
-  }
+  filters.include_keywords.push(...state.includeTags);
+  filters.exclude_keywords.push(...state.excludeTags);
   return filters;
 }
 
@@ -342,32 +423,72 @@ function updateGradientTip() {
   $("gradientTip").textContent = tip;
 }
 
-function exportCsv() {
-  const rows = [["order", "risk_level", "school_name", "major_group_code", "subject_requirement", "min_score", "min_rank", "rank_gap"]];
-  state.volunteers.forEach((item, index) => {
-    rows.push([index + 1, item.risk_level, item.school_name, item.major_group_code, item.subject_requirement, item.min_score, item.min_rank, item.rank_gap]);
+function buildExportRows() {
+  return state.volunteers.map((item, index) => {
+    const row = { ...item, order: index + 1 };
+    return Object.fromEntries(EXPORT_COLUMNS.map(([key, label]) => [label, row[key] ?? ""]));
   });
-  const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
-  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+}
+
+function exportExcelFallback(rows) {
+  const headers = EXPORT_COLUMNS.map(([, label]) => label);
+  const table = `
+    <table>
+      <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+      <tbody>
+        ${rows.map((row) => `<tr>${headers.map((header) => `<td>${escapeHtml(row[header])}</td>`).join("")}</tr>`).join("")}
+      </tbody>
+    </table>
+  `;
+  const blob = new Blob(["\ufeff" + table], { type: "application/vnd.ms-excel;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "湖北物理类志愿表.csv";
+  a.download = "湖北物理类志愿表.xls";
   a.click();
   URL.revokeObjectURL(url);
 }
 
+function exportExcel() {
+  const rows = buildExportRows();
+  if (!rows.length) return;
+  exportExcelFallback(rows);
+}
+
 function bindEvents() {
   $("searchButton").addEventListener("click", loadRecommendations);
+  $("saveStudentButton").addEventListener("click", () => {
+    saveCurrentStudent();
+    loadRecommendations();
+  });
+  $("deleteStudentButton").addEventListener("click", deleteCurrentStudent);
+  $("studentNameInput").addEventListener("change", (event) => {
+    selectStudentByName(event.target.value);
+    loadRecommendations();
+  });
   $("scoreInput").addEventListener("keydown", (event) => {
     if (event.key === "Enter") loadRecommendations();
   });
+  $("scoreInput").addEventListener("change", saveCurrentStudent);
+  $("clearTagButton").addEventListener("click", () => {
+    state.includeTags.clear();
+    state.excludeTags.clear();
+    updateTagControls();
+    loadRecommendations();
+  });
   $("tagChips").addEventListener("click", (event) => {
-    const chip = event.target.closest(".chip");
-    if (!chip) return;
-    document.querySelectorAll(".chip").forEach((el) => el.classList.remove("active"));
-    chip.classList.add("active");
-    state.activeTag = chip.dataset.tag;
+    const button = event.target.closest("button[data-mode]");
+    const row = event.target.closest(".tag-filter");
+    if (!button || !row) return;
+    const tag = row.dataset.tag;
+    const targetSet = button.dataset.mode === "include" ? state.includeTags : state.excludeTags;
+    const otherSet = button.dataset.mode === "include" ? state.excludeTags : state.includeTags;
+    if (targetSet.has(tag)) targetSet.delete(tag);
+    else {
+      targetSet.add(tag);
+      otherSet.delete(tag);
+    }
+    updateTagControls();
     loadRecommendations();
   });
   $("groupTabs").addEventListener("click", (event) => {
@@ -412,9 +533,10 @@ function bindEvents() {
     dragIndex = null;
     renderVolunteers();
   });
-  $("exportButton").addEventListener("click", exportCsv);
+  $("exportButton").addEventListener("click", exportExcel);
 }
 
+loadStudents();
 bindEvents();
 loadStaticData().then(loadRecommendations).catch((error) => {
   $("cardList").innerHTML = `<div class="empty">数据加载失败：${escapeHtml(error.message)}</div>`;

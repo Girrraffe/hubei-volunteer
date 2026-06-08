@@ -13,16 +13,17 @@
           <div class="panel-title">考生信息</div>
           <label class="field">
             <span>考生</span>
-            <select id="studentSelect">
-              <option>张同学</option>
-              <option>李同学</option>
-              <option>王同学</option>
-            </select>
+            <input id="studentNameInput" list="studentList" value="张同学" placeholder="输入或选择考生姓名" />
+            <datalist id="studentList"></datalist>
           </label>
           <label class="field">
             <span>分数</span>
             <input id="scoreInput" type="number" value="623" min="150" max="750" />
           </label>
+          <div class="student-actions">
+            <button id="saveStudentButton" type="button">保存考生</button>
+            <button id="deleteStudentButton" type="button">删除当前</button>
+          </div>
           <div class="rank-box">
             <span>2025 测试位次</span>
             <strong id="rankText">-</strong>
@@ -48,14 +49,39 @@
 
         <section class="panel">
           <div class="panel-title">标签筛选</div>
+          <div class="filter-help">点“包含”表示必须有该标签，点“排除”表示筛掉该标签。</div>
+          <button class="chip active" id="clearTagButton" type="button">全部</button>
           <div class="chip-grid" id="tagChips">
-            <button class="chip active" data-tag="全部">全部</button>
-            <button class="chip" data-tag="985">985</button>
-            <button class="chip" data-tag="211">211</button>
-            <button class="chip" data-tag="双一流">双一流</button>
-            <button class="chip" data-tag="国家专项">国家专项</button>
-            <button class="chip" data-tag="民族班">民族班</button>
-            <button class="chip" data-tag="中外合作">中外合作</button>
+            <div class="tag-filter" data-tag="985">
+              <span>985</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
+            <div class="tag-filter" data-tag="211">
+              <span>211</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
+            <div class="tag-filter" data-tag="双一流">
+              <span>双一流</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
+            <div class="tag-filter" data-tag="国家专项">
+              <span>国家专项</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
+            <div class="tag-filter" data-tag="民族班">
+              <span>民族班</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
+            <div class="tag-filter" data-tag="中外合作">
+              <span>中外合作</span>
+              <button type="button" data-mode="include">包含</button>
+              <button type="button" data-mode="exclude">排除</button>
+            </div>
           </div>
           <label class="field">
             <span>专业关键词</span>
@@ -103,7 +129,7 @@
           </div>
           <div id="volunteerList" class="volunteer-list"></div>
           <div id="gradientTip" class="gradient-tip">收藏卡片后，可拖拽调整顺序。</div>
-          <button id="exportButton" class="secondary-button">导出当前志愿表 CSV</button>
+          <button id="exportButton" class="secondary-button">导出当前志愿表 Excel</button>
         </section>
       </aside>
     </div>
