@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>湖北物理类志愿填报 MVP</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <section class="panel student-panel">
+          <div class="panel-title">考生信息</div>
+          <label class="field">
+            <span>考生</span>
+            <select id="studentSelect">
+              <option>张同学</option>
+              <option>李同学</option>
+              <option>王同学</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>分数</span>
+            <input id="scoreInput" type="number" value="623" min="150" max="750" />
+          </label>
+          <div class="rank-box">
+            <span>2025 测试位次</span>
+            <strong id="rankText">-</strong>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">冲稳保阈值</div>
+          <div class="two-col">
+            <label class="field">
+              <span>冲差值</span>
+              <input id="rushInput" type="number" value="500" />
+            </label>
+            <label class="field">
+              <span>稳差值</span>
+              <input id="stableInput" type="number" value="2000" />
+            </label>
+          </div>
+          <div class="threshold-help" id="thresholdHelp">
+            位次数字越小越靠前。位次差 = 院校去年最低位次 - 你的位次。
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">标签筛选</div>
+          <div class="chip-grid" id="tagChips">
+            <button class="chip active" data-tag="全部">全部</button>
+            <button class="chip" data-tag="985">985</button>
+            <button class="chip" data-tag="211">211</button>
+            <button class="chip" data-tag="双一流">双一流</button>
+            <button class="chip" data-tag="国家专项">国家专项</button>
+            <button class="chip" data-tag="民族班">民族班</button>
+            <button class="chip" data-tag="中外合作">中外合作</button>
+          </div>
+          <label class="field">
+            <span>专业关键词</span>
+            <input id="majorInput" placeholder="计算机 / 软件 / 临床" />
+          </label>
+        </section>
+
+        <section class="panel">
+          <div class="panel-title">自然语言筛选</div>
+          <textarea id="nlInput" rows="4" placeholder="想去南方城市，计算机相关专业，不要民办"></textarea>
+          <div class="parsed" id="parsedText">识别结果会显示在这里</div>
+        </section>
+
+        <button id="searchButton" class="primary-button">查询推荐</button>
+      </aside>
+
+      <main class="main">
+        <header class="toolbar">
+          <div>
+            <h1>湖北物理类平行志愿辅助工具</h1>
+            <p>当前使用 2025 年一分一段表测试，2026 数据出来后替换 D04 即可。</p>
+          </div>
+          <div class="toolbar-count" id="totalCount">- 个专业组</div>
+        </header>
+
+        <section class="group-tabs" id="groupTabs">
+          <button class="group-tab active" data-level="冲">冲 <span id="countRush">0</span></button>
+          <button class="group-tab" data-level="稳">稳 <span id="countStable">0</span></button>
+          <button class="group-tab" data-level="保">保 <span id="countSafe">0</span></button>
+        </section>
+
+        <section class="card-list" id="cardList"></section>
+      </main>
+
+      <aside class="rightbar">
+        <section class="panel detail-panel">
+          <div class="panel-title">院校详情</div>
+          <div id="detailBox" class="empty">点击中间卡片查看详情</div>
+        </section>
+
+        <section class="panel volunteer-panel">
+          <div class="panel-title row-title">
+            <span>我的志愿表</span>
+            <small id="volunteerCount">0 / 96</small>
+          </div>
+          <div id="volunteerList" class="volunteer-list"></div>
+          <div id="gradientTip" class="gradient-tip">收藏卡片后，可拖拽调整顺序。</div>
+          <button id="exportButton" class="secondary-button">导出当前志愿表 CSV</button>
+        </section>
+      </aside>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
